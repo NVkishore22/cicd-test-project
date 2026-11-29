@@ -1,0 +1,61 @@
+name: CI Test Scenarios
+
+on:
+  push:
+    branches: [main]
+
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Select testing scenario
+        required: true
+        default: success
+        type: choice
+        options:
+          - success
+          - test_failure
+          - dependency_failure
+          - configuration_failure
+          - timeout
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+
+    env:
+      SCENARIO: ${{ inputs.scenario || 'success' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install pytest
+
+      - name: Dependency failure
+        if: env.SCENARIO == 'dependency_failure'
+        run: pip install pytest==9999.0.0
+
+      - name: Configuration failure
+        if: env.SCENARIO == 'configuration_failure'
+        run: |
+          echo "ConfigurationError: Missing required configuration"
+          exit 1
+
+      - name: Testing failure
+        if: env.SCENARIO == 'test_failure'
+        run: python -c "assert False, 'Test assertion failed'"
+
+      - name: Timeout simulation
+        if: env.SCENARIO == 'timeout'
+        run: python -c "import time; time.sleep(300)"
+
+      - name: Run tests
+        if: env.SCENARIO == 'success'
+        run: python -m pytest -v
